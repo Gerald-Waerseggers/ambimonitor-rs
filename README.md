@@ -78,6 +78,11 @@ Some settings have other names than in SyncLight:
 *Movie* fades from colour to colour, and *Speed* says how fast. At *Extremely fast* an LED is
 halfway after 0.3 seconds, and at *Slow* after 0.8 seconds. *Game* shows every change at once.
 
+SyncLight does not have *Only in full screen*. With it the strip follows the screen while a film, a
+game or anything else fills the whole monitor, and otherwise has the colour that you chose for
+*Color*. It takes 0.8 seconds to fade from one to the other. A maximized window does not count,
+because the taskbar is still there. Neither does something in full screen behind another window.
+
 **Setup** also has something that SyncLight does not: how many LEDs are on each side. This strip is
 made for ultrawide monitors of 34 inches, with 15 LEDs on each side and 41 along the top. On a
 monitor of 32 inches and 16:9, about 18 on each side should fit better. Tick *Show the sides in

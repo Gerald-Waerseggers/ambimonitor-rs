@@ -337,6 +337,11 @@ impl App {
                 });
                 ui.add_space(6.0);
                 ui.checkbox(&mut sync.saturate, "Stronger colors");
+                ui.checkbox(&mut sync.only_full_screen, "Only in full screen")
+                    .on_hover_text("Follows the screen while a film, a game or anything else fills all of it.");
+                if sync.only_full_screen {
+                    ui.indent("otherwise", |ui| ui.weak("Otherwise the strip has the color set in Color."));
+                }
                 ui.checkbox(&mut sync.pause_for_mouse, "Pause while the mouse moves")
                     .on_hover_text("SyncLight calls this FPS optimization. Here it is hardly ever useful.");
             }

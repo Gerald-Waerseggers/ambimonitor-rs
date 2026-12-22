@@ -226,6 +226,8 @@ impl Preview {
         // The colours here should not be darker than on the screen.
         let mut settings = settings.clone();
         settings.strip.limit_power = false;
+        // This window is not in full screen, and there would be nothing to see.
+        settings.sync.only_full_screen = false;
         let follower = match &mut self.follower {
             Some(follower) => {
                 if settings != self.followed {
@@ -252,6 +254,7 @@ impl Preview {
             _ if sides => "The sides of the monitor in three colors",
             _ if !settings.on => "The strip is switched off",
             Mode::Color => "The whole strip in one color",
+            Mode::Sync if settings.sync.only_full_screen => "In full screen, the strip has the colors of the screen",
             Mode::Sync => "The strip has the colors of the screen, as it is now",
             Mode::Dynamic => "The strip's own moving effects",
             Mode::Rhythm => "The strip's own effects that move to sound",

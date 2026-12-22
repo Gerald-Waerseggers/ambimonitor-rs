@@ -87,6 +87,8 @@ pub struct SyncSettings {
     pub area: Area,
     /// Makes pale colours strong.
     pub saturate: bool,
+    /// Without something in full screen, the strip has the colour of [`Mode::Color`].
+    pub only_full_screen: bool,
     /// The strip stands still for as long as the mouse moves.
     pub pause_for_mouse: bool,
     /// The name of the monitor to follow, as in the settings of Windows. The main one if this is empty.
@@ -245,6 +247,11 @@ impl Default for StripSettings {
 }
 
 impl Settings {
+    /// The colour of [`Mode::Color`] as the LEDs get it.
+    pub fn steady_color(&self) -> Rgb {
+        if self.strip.limit_power { self.color.within_power_limit() } else { self.color }
+    }
+
     pub fn from_toml(text: &str) -> Result<Self> {
         // Some Windows editors start a file with a byte-order mark.
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);

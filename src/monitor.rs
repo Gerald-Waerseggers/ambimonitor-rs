@@ -7,7 +7,7 @@ use windows::Win32::Devices::Display::{
     DISPLAYCONFIG_TARGET_DEVICE_NAME, DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes, QDC_ONLY_ACTIVE_PATHS,
     QueryDisplayConfig,
 };
-use windows::Win32::Foundation::LUID;
+use windows::Win32::Foundation::{LUID, POINT};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Monitor {
@@ -16,6 +16,8 @@ pub struct Monitor {
     /// What programs call it, such as `\\.\DISPLAY1`.
     pub device: String,
     pub is_main: bool,
+    /// Where its upper left corner is on the desktop.
+    pub corner: POINT,
     /// How bright the white of ordinary programs is in HDR, where 1 stands for 80 nits.
     pub white: f32,
 }
@@ -57,11 +59,11 @@ pub fn all() -> Vec<Monitor> {
         let white = white.map_or(1.0, |answer| answer.SDRWhiteLevel as f32 / 1000.0).max(1.0);
         // The main monitor is where the desktop starts.
         let mode = modes.get(unsafe { source.Anonymous.modeInfoIdx } as usize);
-        let is_main = mode.is_some_and(|mode| {
-            let corner = unsafe { mode.Anonymous.sourceMode.position };
-            (corner.x, corner.y) == (0, 0)
-        });
-        monitors.push(Monitor { name, device, is_main, white });
+        let corner = mode.map(|mode| unsafe { mode.Anonymous.sourceMode.position });
+        let corner = corner.map(|corner| POINT { x: corner.x, y: corner.y });
+        let is_main = corner == Some(POINT::default());
+        let corner = corner.unwrap_or_default();
+        monitors.push(Monitor { name, device, is_main, corner, white });
     }
     monitors
 }

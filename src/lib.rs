@@ -3,7 +3,7 @@
 //! * [`settings`] is the file that the settings window writes and the running program follows.
 //! * [`lights`] decides what the strip shows, and [`strip`] and [`protocol`] get it there.
 //! * [`follow`] has the strip follow the screen: [`screen`] takes small pictures of a [`monitor`], and [`ambient`]
-//!   works out the colours of the LEDs from them.
+//!   works out the colours of the LEDs from them. [`fullscreen`] is for those who only want that with films and games.
 //! * [`sound`] tells how loud it is what the PC plays.
 //! * [`lifecycle`] follows sleep, shutdown and requests to stop, and [`tray`] is the icon next to the clock.
 //!
@@ -17,6 +17,7 @@ pub mod ambient;
 pub mod autostart;
 pub mod color;
 pub mod follow;
+pub mod fullscreen;
 pub mod lifecycle;
 pub mod lights;
 pub mod monitor;

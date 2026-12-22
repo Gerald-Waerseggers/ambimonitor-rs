@@ -25,7 +25,7 @@ fn a_file_keeps_everything() {
     (settings.color, settings.on_exit) = (Rgb([1, 2, 3]), OnExit::Keep);
     (settings.sync.style, settings.sync.speed) = (Style::Game, Speed::Slow);
     (settings.sync.colors, settings.sync.area) = (Colors::Soft, Area::Center);
-    (settings.sync.saturate, settings.sync.pause_for_mouse) = (true, true);
+    (settings.sync.saturate, settings.sync.pause_for_mouse, settings.sync.only_full_screen) = (true, true, true);
     settings.sync.monitor = "Monitor \"A\" (2)".into();
     (settings.dynamic.effect, settings.dynamic.speed) = (7, 0);
     (settings.rhythm.effect, settings.rhythm.listen_to, settings.rhythm.sensitivity) = (3, Ear::Computer, 100);

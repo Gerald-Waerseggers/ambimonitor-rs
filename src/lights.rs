@@ -237,8 +237,7 @@ impl Show {
         match settings.mode {
             _ if settings.strip.show_sides => Self::Sides(leds, settings.strip.starts_at),
             _ if !settings.on => Self::Dark,
-            Mode::Color if settings.strip.limit_power => Self::Color(settings.color.within_power_limit()),
-            Mode::Color => Self::Color(settings.color),
+            Mode::Color => Self::Color(settings.steady_color()),
             Mode::Sync => Self::Screen,
             // The strip counts from 0.
             Mode::Dynamic => Self::Dynamic(settings.dynamic.effect - 1),
@@ -356,7 +355,7 @@ impl Lit {
     }
 }
 
-/// Sends the colours of the screen.
+/// Sends the colours of the screen, or the steady colour while nothing is in full screen if that is asked for.
 struct Follow {
     follower: Follower,
     /// When the first colours were sent.
@@ -384,7 +383,7 @@ impl Follow {
 
         let colors = self.follower.sections();
         let is_sent = |(sent, when): &(Vec<Section>, Instant)| *sent == colors && when.elapsed() < repeat;
-        let waits = settings.sync.pause_for_mouse && self.mouse.is_moving();
+        let waits = settings.sync.pause_for_mouse && self.follower.is_on_screen() && self.mouse.is_moving();
         if !(colors.is_empty() || waits || self.sent.as_ref().is_some_and(is_sent)) {
             strip.send(Command::Sync(&colors))?;
             self.began.get_or_insert_with(Instant::now);
