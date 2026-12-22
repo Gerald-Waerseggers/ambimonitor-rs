@@ -1,0 +1,5 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# The test goes through this recording line by line, so Git must not change the line endings.
+tests/*.txt text eol=lf
