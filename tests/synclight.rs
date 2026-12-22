@@ -1,12 +1,15 @@
-//! Compares the colours of the LEDs with those of SyncLight. `synclight.txt` has what its own code sent for the same
-//! pictures: for each case a line with the settings, and then a line for each picture.
+//! Compares the colours of the LEDs with those of SyncLight while the screen stands still. `synclight.txt` has what its
+//! own code sent for the same pictures: for each case a line with the settings, and then a line for each picture.
+//!
+//! There are no colours close to those that SyncLight makes black or pure. Here they are different on purpose, so that
+//! LEDs do not jump.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use ambimonitor_rs::ambient::{Ambient, Leds, Picture};
 use ambimonitor_rs::color::Rgb;
 use ambimonitor_rs::protocol::Info;
-use ambimonitor_rs::settings::{Area, Colors, Settings, Speed, Start, Style};
+use ambimonitor_rs::settings::{Area, Colors, Settings, Start, Style};
 
 /// Random numbers that are the same every time.
 struct Random(u32);
@@ -32,12 +35,12 @@ impl Kind {
     fn picture(&self, random: &mut Random) -> Picture {
         let ([width, height], [columns, rows]) = (self.size, self.fields);
         let color = |random: &mut Random| {
-            let color = [random.next() % 256, random.next() % 256, random.next() % 256];
-            color.map(|channel| match self.colors.as_str() {
-                "dark" => channel % 26,
-                "strong" if channel % 3 == 0 => 200 + channel % 56,
-                "strong" => channel % 60,
-                _ => channel,
+            let numbers = [random.next(), random.next(), random.next()];
+            let strong = 1 + numbers[0] % 7;
+            std::array::from_fn(|channel| match self.colors.as_str() {
+                "strong" if strong >> channel & 1 == 1 => 220 + numbers[channel] % 36,
+                "strong" => numbers[channel] % 16,
+                _ => 70 + numbers[channel] % 110,
             })
         };
         let fields: Vec<[u32; 3]> = (0..columns * rows).map(|_| color(random)).collect();
@@ -81,17 +84,11 @@ fn leds_get_the_same_colors_as_from_synclight() {
             version: [1, 8, 2],
         };
 
-        // SyncLight shows the average of ten pictures, and this program that of the same time.
-        let speed = Speed::ExtremelyFast;
-        assert_eq!(settings.sync.speed, speed);
-        let pace = speed.memory() / 10;
-        let mut ambient = Ambient::new(&settings, Leds::new(&strip, None), kind.size);
         let mut random = Random(seed as u32);
-        let mut now = Instant::now() + Duration::from_secs(1);
         while let Some(expected) = lines.next_if(|line| !line.starts_with("case")) {
-            ambient.see(Some(&kind.picture(&mut random)), now + speed.interval());
-            now += pace;
-            ambient.see(None, now);
+            // The first picture is shown at once.
+            let mut ambient = Ambient::new(&settings, Leds::new(&strip, None), kind.size);
+            ambient.see(Some(&kind.picture(&mut random)), Instant::now());
             let sections = ambient.sections();
             let bytes = sections.iter().flat_map(|section| {
                 let Rgb([r, g, b]) = section.color;
@@ -102,5 +99,5 @@ fn leds_get_the_same_colors_as_from_synclight() {
             messages += 1;
         }
     }
-    assert_eq!(messages, 101);
+    assert_eq!(messages, 73);
 }

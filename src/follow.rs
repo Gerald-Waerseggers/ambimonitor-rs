@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use crate::ambient::{Ambient, Leds, Picture};
+use crate::ambient::{Ambient, Leds, Picture, STEP};
 use crate::monitor;
 use crate::protocol::Section;
 use crate::screen::{Screen, Trouble};
@@ -20,6 +20,8 @@ pub struct Follower {
     /// The latest picture.
     picture: Picture,
     /// When to look at the screen again.
+    picture_due: Instant,
+    /// When to go on. While the colours fade, that is every [`STEP`].
     due: Instant,
     /// How long to wait after the next problem.
     retry: Duration,
@@ -35,6 +37,7 @@ impl Follower {
             screen: None,
             ambient: None,
             picture: Picture::default(),
+            picture_due: Instant::now(),
             due: Instant::now(),
             retry: FIRST_RETRY,
             problem: None,
@@ -42,38 +45,60 @@ impl Follower {
     }
 
     pub fn change(&mut self, settings: &Settings, leds: Leds) {
+        let now = Instant::now();
         if settings.sync.monitor != self.settings.sync.monitor {
             self.screen = None;
-            (self.due, self.retry) = (Instant::now(), FIRST_RETRY);
+            (self.picture_due, self.retry) = (now, FIRST_RETRY);
         }
         self.settings = settings.clone();
         self.leds = leds;
+        self.due = now;
         // Until the screen changes there is no new picture, so this goes on with the last one.
         self.ambient = None;
-        self.look(Instant::now());
+        self.look(now);
     }
 
-    /// Looks at the screen when it is time to. If it stands still, this waits for a change, but no longer than
-    /// `patience`. Returns when it is time again.
+    /// Looks at the screen when it is time to, and lets the colours fade. If both stand still, this waits for a change,
+    /// but no longer than `patience`. Returns when to go on.
     pub fn go_on(&mut self, patience: Duration) -> Instant {
-        if Instant::now() < self.due {
+        let began = Instant::now();
+        if began < self.due {
             return self.due;
         }
-        match self.take_picture(patience) {
-            Ok(()) => (self.problem, self.retry) = (None, FIRST_RETRY),
-            Err(trouble) => {
-                self.screen = None;
-                self.due = Instant::now() + self.retry;
-                // To see whether the desktop is back takes no time. A new start does, so there are fewer and fewer.
-                let is_hidden = matches!(trouble, Trouble::Hidden);
-                self.retry = if is_hidden { FIRST_RETRY } else { LAST_RETRY.min(2 * self.retry) };
-                self.problem = trouble.text();
+        let is_new = if began < self.picture_due {
+            false
+        } else {
+            match self.take_picture(patience) {
+                Ok(is_new) => {
+                    (self.problem, self.retry) = (None, FIRST_RETRY);
+                    self.picture_due = Instant::now().max(self.picture_due + self.settings.sync.speed.interval());
+                    is_new
+                }
+                Err(trouble) => {
+                    self.screen = None;
+                    self.picture_due = Instant::now() + self.retry;
+                    // To see whether the desktop is back takes no time. A new start does, so there are fewer and fewer.
+                    let is_hidden = matches!(trouble, Trouble::Hidden);
+                    self.retry = if is_hidden { FIRST_RETRY } else { LAST_RETRY.min(2 * self.retry) };
+                    self.problem = trouble.text();
+                    false
+                }
             }
+        };
+
+        let now = Instant::now();
+        if is_new {
+            self.look(now);
+        } else if let Some(ambient) = &mut self.ambient {
+            ambient.see(None, now);
         }
+        self.due = if self.is_settled() { self.picture_due } else { now + STEP };
         self.due
     }
 
-    fn take_picture(&mut self, patience: Duration) -> Result<(), Trouble> {
+    /// Returns whether there is a new picture.
+    fn take_picture(&mut self, patience: Duration) -> Result<bool, Trouble> {
+        let patience = if self.is_settled() { patience } else { Duration::ZERO };
         let screen = match &mut self.screen {
             Some(screen) => screen,
             none => {
@@ -81,18 +106,12 @@ impl Follower {
                 none.insert(Screen::new(&monitor.ok_or_else(|| Trouble::Other("There is no monitor".into()))?)?)
             }
         };
-        let began = Instant::now();
-        let is_settled = self.ambient.as_ref().is_some_and(Ambient::is_settled);
-        let patience = if is_settled { patience } else { Duration::ZERO };
-        let is_new = screen.next(patience, &mut self.picture)?;
-        let now = Instant::now();
-        if is_new {
-            self.look(now);
-        } else if let Some(ambient) = &mut self.ambient {
-            ambient.see(None, now);
-        }
-        self.due = now.max(began + self.settings.sync.speed.interval());
-        Ok(())
+        screen.next(patience, &mut self.picture)
+    }
+
+    /// Whether the colours stay as they are until the screen changes.
+    fn is_settled(&self) -> bool {
+        self.ambient.as_ref().is_none_or(Ambient::is_settled)
     }
 
     /// Takes in the latest picture.

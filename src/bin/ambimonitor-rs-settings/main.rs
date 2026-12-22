@@ -322,9 +322,10 @@ impl App {
             Mode::Sync => {
                 let sync = &mut edit.sync;
                 grid("sync").show(ui, |ui| {
-                    let hint = "Movie is smooth and ignores black bars. Game shows every change at once.";
+                    let hint =
+                        "Movie fades from color to color and ignores black bars. Game shows every change at once.";
                     widgets::choices(ui, "Best for", hint, Style::ALL, Style::label, &mut sync.style);
-                    let hint = "How often the colors change, and how smooth that is";
+                    let hint = "How fast the LEDs follow the screen. The slower, the smoother.";
                     widgets::choices(ui, "Speed", hint, Speed::ALL, Speed::label, &mut sync.speed);
                     let hint = "Vivid takes single spots of the screen. Soft takes the average around them.";
                     widgets::choices(ui, "Colors", hint, Colors::ALL, Colors::label, &mut sync.colors);

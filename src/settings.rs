@@ -96,7 +96,7 @@ pub struct SyncSettings {
 
 choices! {
     Style {
-        /// Smooth, and black bars around the picture do not count.
+        /// Colours fade into each other, and black bars around the picture do not count.
         #[default]
         Movie = "Movie",
         /// Every change shows at once.
@@ -125,10 +125,11 @@ impl Speed {
         })
     }
 
-    /// How far back the smooth style looks. SyncLight takes the average of ten pictures. It needs 34 ms more for each
-    /// on a 4K monitor, because it copies the whole screen to the processor.
-    pub fn memory(self) -> Duration {
-        10 * (self.interval() + Duration::from_millis(34))
+    /// How slowly colours fade in the smooth style. They are halfway after 1.678 times this, which is when they are with
+    /// SyncLight. That shows the average of ten pictures: it takes one in each interval, and needs 34 ms for it on a 4K
+    /// monitor, because it copies the whole screen to the processor.
+    pub fn fade(self) -> Duration {
+        (5 * (self.interval() + Duration::from_millis(34))).div_f64(1.678)
     }
 }
 

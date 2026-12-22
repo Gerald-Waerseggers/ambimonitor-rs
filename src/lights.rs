@@ -1,14 +1,14 @@
 //! Decides what the strip shows, and keeps it at that.
 
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::POINT;
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
-use crate::ambient::Leds;
+use crate::ambient::{self, Leds};
 use crate::color::Rgb;
 use crate::follow::Follower;
 use crate::protocol::{Command, Info, Section};
@@ -84,11 +84,7 @@ impl Lights {
     pub fn run(mut self) {
         loop {
             let due = if self.is_asleep { None } else { self.go_on() };
-            let event = match due {
-                Some(due) => self.events.recv_timeout(due.saturating_duration_since(Instant::now())),
-                None => self.events.recv().map_err(|_| RecvTimeoutError::Disconnected),
-            };
-            match event {
+            match self.wait(due) {
                 Ok(Event::Settings(settings)) => self.settings = settings,
                 Ok(Event::Strip(Signal::Button { sync })) => self.press(sync),
                 Ok(Event::Strip(Signal::Gone)) if self.strip.is_some() => self.lose("The strip was unplugged".into()),
@@ -103,6 +99,21 @@ impl Lights {
                 Err(RecvTimeoutError::Disconnected) => return,
             }
         }
+    }
+
+    /// Waits for the next event, but no longer than until something is due.
+    fn wait(&self, due: Option<Instant>) -> std::result::Result<Event, RecvTimeoutError> {
+        let Some(due) = due else { return self.events.recv().map_err(|_| RecvTimeoutError::Disconnected) };
+        let time = due.saturating_duration_since(Instant::now());
+        if time > ambient::STEP {
+            return self.events.recv_timeout(time);
+        }
+        // Windows ends such a wait up to 16 ms late, and the colours would not fade evenly. This one is exact.
+        thread::sleep(time);
+        self.events.try_recv().map_err(|error| match error {
+            TryRecvError::Empty => RecvTimeoutError::Timeout,
+            TryRecvError::Disconnected => RecvTimeoutError::Disconnected,
+        })
     }
 
     /// Does what is due, and returns when there is more to do. Without a time that is after the next event.
