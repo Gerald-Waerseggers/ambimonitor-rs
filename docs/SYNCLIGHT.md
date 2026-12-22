@@ -121,7 +121,17 @@ that the last colour or effect again.
   average of 16 x 16 pixels on the screen, where SyncLight takes a single one. When the screen stands still, there is
   nothing to do.
 * Copying a 4K screen in SyncLight's way takes 34 ms on this PC, and so its pictures are 54 ms apart at the highest
-  speed. Here they are 20 ms apart. "Movie" still looks back over the same time, so it is as smooth as in SyncLight.
+  speed. Here they are 20 ms apart.
+* SyncLight makes LEDs flicker when something crosses the edge of the screen, because steps 4 and 5 decide for all LEDs
+  at once. If anything gets into a dark top row, all LEDs along the top show that row instead of the second one, and
+  most of them go black. If anything gets into a black bar, all LEDs next to the bars go black. Here each LED only goes
+  by the fields next to it: as far as they are black, it shows what is behind them. Bars count once they have been there
+  for a second. Something in them does not end that, unless it covers a third of a line in both of them for a second.
+* In "Movie", each LED fades to its new colour. It starts and arrives gently, and is halfway at the same time as with
+  SyncLight: after 0.27 seconds at the highest speed, and after 0.77 at the lowest. The colours go out every 20 ms at
+  all speeds. SyncLight looks for bars and does steps 5 to 9 after it took the average, so its LEDs jump where these do.
+* Step 7 is gradual. SyncLight lets an LED jump from black to 21 of 255, and from 200 to 255 when a colour becomes pure.
+  Here colours up to 24 are darkened in part, and those with one channel from 191 and two up to 59 become pure in part.
 * SyncLight limits the power with the colours from before it raises the saturation. With both options on, bright colours
   lose the added saturation again. Here the limit comes last.
 * How many LEDs are on each side can be changed.
@@ -138,8 +148,8 @@ reports, and a switch for the transparency of Windows 10's taskbar.
 * SyncLight's `app.asar` was unpacked and read with [REA](https://github.com/morluto/rea), without running it. Almost
   all of the above is in its `.webpack\main\index.js`. Its `quiklight.node` copies the screen and measures the sound.
 * SyncLight's own code for following the screen was then run in Node.js, on its own and without access to the PC or the
-  strip, with made-up pictures. `tests/synclight.txt` has the 101 messages that it wanted to send in 49 cases, and this
-  program sends the same bytes.
+  strip, with made-up pictures. `tests/synclight.txt` has the 73 messages that it wanted to send in 46 cases, each for a
+  picture that stands still, and this program sends the same bytes.
 * The messages were tried on the strip, and its answers and their timing were measured from the PC.
 
 | File | SHA-256 |
@@ -150,8 +160,8 @@ reports, and a switch for the transparency of Windows 10's taskbar.
 
 What could not be checked:
 
-* What the LEDs look like next to SyncLight. The messages are the same for the same picture, but the pictures are not
-  taken in the same way.
+* What the LEDs look like next to SyncLight. The messages are the same for a picture that stands still, but the pictures
+  are not taken in the same way.
 * The button on the cable, and that the strip types an address. Both were read from SyncLight's code.
 * HDR and screens on their side. Only tests with made-up pictures cover them.
 * The time that SyncLight itself needs for a picture. The 34 ms were measured with a small program that copies the

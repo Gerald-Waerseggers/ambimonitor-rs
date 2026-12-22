@@ -10,27 +10,35 @@ pub struct Rgb(pub [u8; 3]);
 impl Rgb {
     pub const BLACK: Self = Self([0; 3]);
 
+    /// The strongest channel.
+    pub fn brightest(self) -> u8 {
+        self.0.into_iter().fold(0, u8::max)
+    }
+
     /// Whether every channel is at most this bright.
     pub fn is_below(self, limit: u8) -> bool {
-        self.0.iter().all(|channel| *channel <= limit)
+        self.brightest() <= limit
     }
 
     /// Makes nearly black black, and what is nearly one of the three primary colours that colour. A dark LED has a
     /// tint, and a weak second colour spoils a strong one.
+    ///
+    /// SyncLight leaves all other colours as they are, so that LEDs jump when a colour gets past these limits. Here the
+    /// ones close to them are changed in part.
     pub fn cleaned(self) -> Self {
-        const DARK: u8 = 20;
-        const WEAK: u8 = 50;
-        const STRONG: u8 = 200;
-        if self.is_below(DARK) {
-            return Self::BLACK;
-        }
-        let strong = self.0.iter().filter(|channel| **channel >= STRONG).count();
-        let weak = self.0.iter().filter(|channel| **channel <= WEAK).count();
-        if (strong, weak) == (1, 2) {
-            Self(self.0.map(|channel| if channel >= STRONG { 255 } else { 0 }))
-        } else {
-            self
-        }
+        let mut sorted = self.0.map(f64::from);
+        sorted.sort_by(f64::total_cmp);
+        let [_, second, first] = sorted;
+        // How far a value has come from one to another.
+        let part = |from: f64, to: f64, value: f64| ((value - from) / (to - from)).clamp(0.0, 1.0);
+        // Dark windows are often from 25 on, and should not lose their light.
+        let light = part(20.0, 25.0, first);
+        let purity = part(190.0, 200.0, first) * part(60.0, 50.0, second);
+        Self(self.0.map(|channel| {
+            let channel = f64::from(channel);
+            let pure = if channel == first { 255.0 } else { 0.0 };
+            (light * (channel + purity * (pure - channel))).round() as u8
+        }))
     }
 
     /// This colour with three times the saturation, or as much as there can be.
@@ -107,11 +115,29 @@ mod tests {
     #[test]
     fn colors_are_cleaned() {
         assert_eq!(Rgb([20, 20, 20]).cleaned(), Rgb::BLACK);
-        assert_eq!(Rgb([21, 20, 20]).cleaned(), Rgb([21, 20, 20]));
+        assert_eq!(Rgb([22, 20, 10]).cleaned(), Rgb([9, 8, 4]));
+        assert_eq!(Rgb([25, 25, 25]).cleaned(), Rgb([25, 25, 25]));
         assert_eq!(Rgb([200, 50, 50]).cleaned(), Rgb([255, 0, 0]));
-        assert_eq!(Rgb([199, 50, 50]).cleaned(), Rgb([199, 50, 50]));
-        assert_eq!(Rgb([255, 51, 0]).cleaned(), Rgb([255, 51, 0]));
+        assert_eq!(Rgb([40, 195, 50]).cleaned(), Rgb([20, 225, 25]));
+        assert_eq!(Rgb([50, 50, 190]).cleaned(), Rgb([50, 50, 190]));
+        assert_eq!(Rgb([255, 60, 0]).cleaned(), Rgb([255, 60, 0]));
         assert_eq!(Rgb([255, 255, 0]).cleaned(), Rgb([255, 255, 0]));
+    }
+
+    #[test]
+    fn a_small_change_stays_small() {
+        let leds = |color: [u8; 3]| Rgb(color).cleaned().saturated().within_power_limit().0;
+        for (r, g, b) in (0..=u8::MAX).flat_map(|r| (0..51).flat_map(move |g| (0..51).map(move |b| (r, 5 * g, 5 * b))))
+        {
+            let before = leds([r, g, b]);
+            for channel in 0..3 {
+                let mut color = [r, g, b];
+                color[channel] += u8::from(color[channel] < u8::MAX);
+                let after = leds(color);
+                let change = before.into_iter().zip(after).map(|(a, b)| a.abs_diff(b)).max().unwrap();
+                assert!(change <= 10, "{:?} and {color:?} become {before:?} and {after:?}", [r, g, b]);
+            }
+        }
     }
 
     #[test]

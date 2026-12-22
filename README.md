@@ -7,13 +7,14 @@ the clock.
 
 ![The settings window](docs/settings.png)
 
-It does what SyncLight does with this strip, and sends it the same messages. How SyncLight does it,
-and how that was found out, is in [docs/SYNCLIGHT.md](docs/SYNCLIGHT.md).
+It does what SyncLight does with this strip, but without the flicker when something moves across the
+edge of the screen: each LED only follows what is next to it, and fades to its new colour. How
+SyncLight does it, and how that was found out, is in [docs/SYNCLIGHT.md](docs/SYNCLIGHT.md).
 
 | | This program | SyncLight 2.15.1 |
 | --- | --- | --- |
 | Processor, with a steady colour | nothing | 0.02% of a core |
-| Processor, following a 4K screen | 0.3 to 0.4% of a core | Not measured. Copying the screen in the same way, 18 times a second, takes 36% of a core |
+| Processor, following a 4K screen | 0.6% of a core | Not measured. Copying the screen in the same way, 18 times a second, takes 36% of a core |
 | Memory (working set) | 13 MB, and 30 to 40 MB while it follows the screen | 368 MB, with a steady colour |
 | On the disk | 8 MB | 258 MB |
 
@@ -74,6 +75,9 @@ Some settings have other names than in SyncLight:
 | Starts at the: Bottom left or Bottom right | Install: From left to right, From right to left |
 | Limit the power | USB Power Optimization |
 
+*Movie* fades from colour to colour, and *Speed* says how fast. At *Extremely fast* an LED is
+halfway after 0.3 seconds, and at *Slow* after 0.8 seconds. *Game* shows every change at once.
+
 **Setup** also has something that SyncLight does not: how many LEDs are on each side. This strip is
 made for ultrawide monitors of 34 inches, with 15 LEDs on each side and 41 along the top. On a
 monitor of 32 inches and 16:9, about 18 on each side should fit better. Tick *Show the sides in
@@ -93,10 +97,10 @@ another file.
 | The messages | `src/protocol.rs` |
 | The settings window | `src/bin/ambimonitor-rs-settings` |
 
-`cargo test` compares the colours with a recording of SyncLight's own code, byte by byte, and checks
-what is sent in all situations. It never touches the real strip. If the lights are driven from
-`target\release`, stop the program before you build again: Windows does not let a running program be
-replaced.
+`cargo test` compares the colours of pictures that stand still with a recording of SyncLight's own
+code, byte by byte. It also checks that LEDs do not jump when something moves, and what is sent in
+all situations. It never touches the real strip. If the lights are driven from `target\release`,
+stop the program before you build again: Windows does not let a running program be replaced.
 
 **Take care with new messages.** Two of SyncLight's commands, `81` and `95`, write another model
 number and another number of LEDs into the strip. After that neither program may recognise it any
